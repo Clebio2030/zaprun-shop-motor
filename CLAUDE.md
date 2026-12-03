@@ -84,6 +84,7 @@ empresa 1, mas a view só tem [3]".
 | `require('mysql2')` fora de `erp/linear/mysql.js` (carregado sob demanda) | o updater não roda `npm install`: o Automec atualizado cai no boot com "Cannot find module" |
 | Senha do Linear no `.env` sem aspas | `#` é comentário para o dotenv — senha cortada, `Access denied` que parece culpa da Linear |
 | `CURDATE()` na consulta do Linear | MySQL da Linear pode estar em UTC; às 21h de Brasília já é amanhã. Use a data da máquina, por parâmetro |
+| Aplicar o cron do handshake só no boot | mudar `shopCronExpr` no painel não chegava à máquina até o serviço reiniciar (até a 1.3.15). Cada ciclo reaplica; sem handshake, fica o ritmo que já estava (`cron.test.js`) |
 | `CAST(pcb.codbarra AS VARCHAR(...))` puro, sem validar comprimento | ERPs costumam ter linha de `produto_codbarra` com o próprio CDPRODUTO no lugar do EAN — a busca automática de imagem então casa "10" com o código de outro produto qualquer, e a vitrine mostra a foto errada. Só deixe passar dígitos no comprimento de um código real (8, 12, 13, 14) |
 
 ## Gravação de orçamento (v1.3.0)

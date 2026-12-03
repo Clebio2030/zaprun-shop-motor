@@ -90,6 +90,13 @@ async function runMotor() {
   try {
     const config = await resolverConfig();
 
+    // O ritmo que o servidor manda vale a partir do PRÓXIMO disparo, sem
+    // restart. Até a 1.3.15 o cron só era lido no boot: mudar
+    // ErpSettings.shopCronExpr no painel não chegava à máquina até o serviço
+    // reiniciar. Sem handshake, fica o ritmo que já estava — o default do
+    // código não pode desfazer o que o servidor pediu por uma queda de rede.
+    if (config.doServidor) aplicarCron(config.cronExpr);
+
     if (!config.ativo) {
       logWarn('[ZapRun] Integração desativada no servidor para esta empresa. Ciclo encerrado.');
       return;
@@ -303,10 +310,11 @@ async function resolverConfig() {
     // isso vem do servidor; sem resposta, mantemos ativo para não perder
     // atualização de catálogo por instabilidade de rede nossa.
     logWarn('[ZapRun] Sem handshake — seguindo com a configuração padrão do código.');
-    return { ativo: true, ...PADRAO, erpCompanyIds: null };
+    return { ativo: true, ...PADRAO, erpCompanyIds: null, doServidor: false };
   }
 
   return {
+    doServidor: true,
     ativo: remoto.ativo !== false,
     cronExpr: remoto.cronExprShop || remoto.cronExpr || PADRAO.cronExpr,
     chunkSize: Number(remoto.chunkSizeShop || remoto.chunkSize) || PADRAO.chunkSize,
@@ -422,15 +430,24 @@ if (process.env.ZAPRUN_DISABLE_BOOTSTRAP !== 'true') {
     })
     .catch(err => logError('[ZapRun] Erro ao preparar o banco do ERP no boot:', err))
     .then(() => {
-      // Reagenda com o ritmo que o servidor manda, e roda o primeiro ciclo já.
-      // Sem isto, uma instalação nova ficaria até uma hora sem enviar nada, e o
-      // implantador não teria como saber se funcionou antes de ir embora.
-      runMotor().then(() => resolverConfig().then(c => aplicarCron(c.cronExpr)));
+      // Roda o primeiro ciclo já, e ele mesmo reagenda com o ritmo que o
+      // servidor manda. Sem isto, uma instalação nova ficaria até uma hora sem
+      // enviar nada, e o implantador não teria como saber se funcionou antes de
+      // ir embora.
+      runMotor();
     });
+}
+
+/** Para o agendamento (testes e desligamento). */
+function pararCron() {
+  if (cronTask) cronTask.stop();
+  cronTask = null;
+  cronExprAtual = null;
 }
 
 module.exports = {
   runMotor,
+  pararCron,
   enviarEmpresa,
   agruparPorEmpresa,
   estadoDoMotor,

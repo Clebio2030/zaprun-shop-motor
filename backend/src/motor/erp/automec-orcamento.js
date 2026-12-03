@@ -23,6 +23,7 @@ const { comTransacao, executar, ehViolacaoDeUnicidade, ehTransitorio, geracaoDoD
 const { textoParaErp, marcadorDeTexto, testarEscritaWin1252, paraBufferWin1252 } = require('../textoParaErp');
 const { fixEncoding } = require('../encoding');
 const { logWarn, logInfo } = require('../../logger');
+const { diagnosticoDaReserva } = require('./automec-reserva');
 
 const TABELAS = ['ORCAMENTO', 'ORCPROD', 'PRODUTO', 'PRODUTOPRECO', 'MUNICIPIO', 'VENDEDOR', 'CLIENTE', 'CONFIGURACAO', 'SAIDAESTOQUE', 'SIS_APPHISTORY'];
 const COLUNA_ZR = 'ZR_PEDIDO';
@@ -1082,6 +1083,13 @@ async function relatorio(config) {
     saida.posicionais = await insercoesPorPosicao();
   } catch (err) {
     saida.posicionais = [`(não deu para verificar: ${err.message})`];
+  }
+
+  // Como o Automec segura estoque para pedido (só leitura do catálogo RDB$).
+  try {
+    saida.reservaDeEstoque = await diagnosticoDaReserva(executar);
+  } catch (err) {
+    saida.reservaDeEstoque = { erro: err.message };
   }
   return saida;
 }

@@ -42,6 +42,11 @@ campos genéricos. Assim o servidor pode dar ritmos diferentes aos dois Motores
 do mesmo cliente — catálogo e orçamento não têm a mesma urgência — **sem** que a
 ausência desses campos quebre nada hoje.
 
+Desde a v1.3.16 o ritmo vale **no ciclo seguinte**, sem restart: cada ciclo
+reaplica o `cronExprShop` do handshake. Até a 1.3.15 ele só era lido no boot, e
+mudar `ErpSettings.shopCronExpr` no painel não chegava à máquina até o serviço
+reiniciar. Sem handshake, fica o ritmo que já estava.
+
 Os campos `janelaDias` / `janelaInicialDias` do handshake são **ignorados** aqui:
 catálogo não tem janela de datas (ver `01-arquitetura.md`).
 
@@ -400,6 +405,24 @@ O Motor grava igual, na mesma transação do orçamento:
 - Ajuste sem release, em `extras.HISTORICO` no servidor: `{ "IDUSUARIO": 7 }`,
   `{ "IDMENUITEM": 15 }` ou `{ "desligado": true }`.
 - Relatório: `historicoAutomec` (modo, tela, usuário, motivo quando não grava).
+
+**Reserva de estoque do Automec (v1.3.16, só leitura).** O orçamento não
+segura estoque no Automec; a tela de PEDIDOS segura (relato da JB Morais,
+02/12/2026, que também disse que ela parou de segurar). Para o estoque do Shop
+partir do que o sistema considera livre, o relatório leva `reservaDeEstoque`,
+lido só do catálogo `RDB$`:
+
+| Campo | O quê |
+|---|---|
+| `tabelas` | tabelas/views com PED, RESERV, SAIDA, ESTOQ ou EMPENH no nome, mais MOVIMENTO, PRODUTO, ORCAMENTO, ORCPROD e SAIDAESTOQUE, com as colunas |
+| `colunasSuspeitas` | colunas com RESERV, EMPENH, COMPROM, DISPON ou BLOQ em qualquer tabela |
+| `gatilhos` | gatilhos dessas tabelas: ativo e válido (`RDB$VALID_BLR`) |
+| `mexemNoEstoque` | procedures e gatilhos cujo código fala de RESERV, EMPENH ou QTDEATUAL |
+| `invalidos` | tudo o que está com `RDB$VALID_BLR = 0` no banco |
+| `dependemDoOrcamento` | objetos que dependem de ORCAMENTO (onde o Motor criou ZR_PEDIDO) |
+| `erros` | a consulta que falhou; as outras seguem |
+
+Teste: `tools/fb-teste/testar-reserva.js` (FB 2.5, 3, 4 e 5).
 
 Para desfazer (só se a coluna atrapalhar o Automec): desligar no painel e
 `ALTER TABLE ORCAMENTO DROP ZR_PEDIDO`.
